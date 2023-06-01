@@ -4,6 +4,7 @@ import platform
 
 import aiofiles
 import aiohttp
+import photoshop.api as ps
 from keybert import KeyBERT
 
 from photoshop import Session
@@ -29,7 +30,7 @@ async def create_session(headers={}, timeout=50, **kwargs):
         **kwargs,
     )
 
-
+# NEWS or any desired Content API Integration
 async def get_news(http):
     news_api_url = os.environ.get("NEWS_API_URL")
     news_api_key = os.environ.get("NEWS_API_KEY")
@@ -77,6 +78,7 @@ DESIGNS_FOLDER = "designs"
 
 def create_design(text, image_path):
     # Need to improve design, just putting text on image
+    
     with Session() as ps:
         doc = ps.app.documents.add(name="main", width=512, height=512)
         desc = ps.ActionDescriptor
