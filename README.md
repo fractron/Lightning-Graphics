@@ -4,3 +4,11 @@
 ```
 pip install -r requirements.txt --user
 ```
+
+```
+source env.sh
+```
+
+```
+python main.py run
+```
