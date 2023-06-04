@@ -4,12 +4,16 @@ import platform
 
 import aiofiles
 import aiohttp
-import photoshop.api as ps
 from keybert import KeyBERT
 
 from photoshop import Session
+from PIL import Image
 
 kw_model = KeyBERT()
+
+IMAGES_FOLDER = "images"
+DESIGNS_FOLDER = "designs"
+TEMPLATES_FOLDER = "templates"
 
 
 def get_keywords(text):
@@ -30,6 +34,7 @@ async def create_session(headers={}, timeout=50, **kwargs):
         **kwargs,
     )
 
+
 # NEWS or any desired Content API Integration
 async def get_news(http):
     news_api_url = os.environ.get("NEWS_API_URL")
@@ -43,7 +48,7 @@ async def get_news(http):
 async def get_image(prompt, http):
     url = os.environ.get("STABLE_DIFFUSION_URL")
     key = os.environ.get("STABLE_DIFFUSION_KEY")
-    body = {"key": key, "prompt": prompt}
+    body = {"key": key, "prompt": prompt, "width": 1024, "height": 1024}
     r = await http.post(url, data=body)
     resp = await r.json()
     while True:
@@ -58,9 +63,6 @@ async def get_image(prompt, http):
     return resp
 
 
-IMAGES_FOLDER = "images"
-
-
 async def download_image(image_data, http):
     url = image_data["output"][0]
     file_name = image_data["meta"]["prompt"]
@@ -70,31 +72,39 @@ async def download_image(image_data, http):
     f = await aiofiles.open(file_path, mode="wb+")
     await f.write(await r.read())
     await f.close()
+    resize_image(file_path)
     return file_path
 
 
-DESIGNS_FOLDER = "designs"
+def resize_image(file_path, basewidth=1080):
+    img = Image.open(file_path)
+    wpercent = basewidth / float(img.size[0])
+    hsize = int((float(img.size[1]) * float(wpercent)))
+    img = img.resize((basewidth, hsize), Image.LANCZOS)
+    img.save(file_path)
 
 
-def create_design(text, image_path):
-    # Need to improve design, just putting text on image
-    
-    with Session() as ps:
-        doc = ps.app.documents.add(name="main", width=512, height=512)
+def create_design(template_path, text, image_path):
+    with Session(os.path.abspath(template_path), action="open") as ps:
+        doc = ps.active_document
+
+        texts = doc.layerSets.getByName("Texts")
+        content_layer = texts.artLayers.getByName("lightninggraphics.io")
+        content_layer.textItem.contents = text
+
+        background = doc.layerSets.getByName("Background")
+        bg_image = background.artLayers.getByName("Bg Place")
+
+        doc.activeLayer = bg_image
         desc = ps.ActionDescriptor
         desc.putPath(
             ps.app.charIDToTypeID("null"), os.path.abspath(image_path)
         )
-        event_id = ps.app.charIDToTypeID("Plc ")
+        event_id = ps.app.charIDToTypeID(
+            "Plc "
+        )  # `Plc` needs one space in here.
         ps.app.executeAction(event_id, desc)
-        text_color = ps.SolidColor()
-        text_color.rgb.red = 255
-        new_text_layer = doc.artLayers.add()
-        new_text_layer.kind = ps.LayerKind.TextLayer
-        new_text_layer.textItem.contents = text
-        new_text_layer.textItem.position = [80, 400]
-        new_text_layer.textItem.size = 15
-        new_text_layer.textItem.color = text_color
+
         options = ps.PhotoshopSaveOptions()
         psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{text[:10]}.psd")
         doc.saveAs(psd_file, options, True)
@@ -110,7 +120,11 @@ async def main():
         print(image_data)
         if image_data["status"] != "failed":
             image_path = await download_image(image_data, http)
-        create_design(story["title"], image_path)
+        create_design(
+            f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
+            story["description"],
+            image_path,
+        )
 
 
 if __name__ == "__main__":
