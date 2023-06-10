@@ -3,11 +3,11 @@ import os
 import platform
 
 import aiofiles
-import aiohttp
 from keybert import KeyBERT
+from PIL import Image
 
 from photoshop import Session
-from PIL import Image
+from utils import create_session, find_closest_match, load_obj_from_pickle
 
 kw_model = KeyBERT()
 
@@ -16,23 +16,10 @@ DESIGNS_FOLDER = "designs"
 TEMPLATES_FOLDER = "templates"
 
 
-def get_keywords(text):
-    keywords = kw_model.extract_keywords(text)
-    return keywords[0][0]
-
-
-async def create_session(headers={}, timeout=50, **kwargs):
-    session_timeout = aiohttp.ClientTimeout(
-        total=timeout * 1.5,
-        sock_connect=timeout,
-        sock_read=timeout,
-    )
-    return aiohttp.ClientSession(
-        connector=aiohttp.TCPConnector(ssl=False),
-        timeout=session_timeout,
-        headers=headers,
-        **kwargs,
-    )
+def get_keywords(text, n=3):
+    keywords = kw_model.extract_keywords(text, top_n=n)
+    kwords = ", ".join([k[0] for k in keywords])
+    return kwords
 
 
 # NEWS or any desired Content API Integration
@@ -46,12 +33,40 @@ async def get_news(http):
 
 
 async def get_image(prompt, http):
+    if image_url := get_image_from_midjourney(prompt):
+        if image := await download_image(image_url, prompt, http):
+            return image
+    keys = os.environ.get("STABLE_DIFFUSION_KEYS")
+    keys = keys.split(":")
+
+    for key in keys:
+        resp = await get_image_from_stable_diffusion(key, prompt, http)
+        if resp:
+            image_url = resp["output"][0]
+            if image := await download_image(image_url, prompt, http):
+                return image
+
+    raise Exception("All the keys expired!")
+
+
+def get_image_from_midjourney(prompt):
+    data_path = "lookup/midjourney.pkl"
+    data = load_obj_from_pickle(data_path)
+
+    match = find_closest_match(prompt, data.keys())
+    return data[match]
+
+
+async def get_image_from_stable_diffusion(key, prompt, http):
     url = os.environ.get("STABLE_DIFFUSION_URL")
-    key = os.environ.get("STABLE_DIFFUSION_KEY")
     body = {"key": key, "prompt": prompt, "width": 1024, "height": 1024}
     r = await http.post(url, data=body)
     resp = await r.json()
+
     while True:
+        print(resp)
+        if resp["status"] == "error":
+            return
         if resp["status"] == "processing":
             print(f"Processing.. Retrying after {resp['eta']} seconds")
             await asyncio.sleep(resp["eta"])
@@ -63,17 +78,18 @@ async def get_image(prompt, http):
     return resp
 
 
-async def download_image(image_data, http):
-    url = image_data["output"][0]
-    file_name = image_data["meta"]["prompt"]
-    r = await http.get(url)
-
-    file_path = f"{IMAGES_FOLDER}/{file_name}.png"
-    f = await aiofiles.open(file_path, mode="wb+")
-    await f.write(await r.read())
-    await f.close()
-    resize_image(file_path)
-    return file_path
+async def download_image(url, file_name, http):
+    try:
+        r = await http.get(url)
+        file_path = f"{IMAGES_FOLDER}/{file_name}.png"
+        f = await aiofiles.open(file_path, mode="wb+")
+        await f.write(await r.read())
+        await f.close()
+        resize_image(file_path)
+        return file_path
+    except Exception as e:
+        print("Download image failed", e)
+        return
 
 
 def resize_image(file_path, basewidth=1080):
@@ -108,18 +124,18 @@ def create_design(template_path, text, image_path):
         options = ps.PhotoshopSaveOptions()
         psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{text[:10]}.psd")
         doc.saveAs(psd_file, options, True)
+        doc.close(2)
+        ps.app.Quit()
 
 
 async def main():
     async with await create_session() as http:
         news = await get_news(http)
         story = news["results"][0]
-        keyword = get_keywords(story["content"])
-        print(keyword)
-        image_data = await get_image(keyword, http)
-        print(image_data)
-        if image_data["status"] != "failed":
-            image_path = await download_image(image_data, http)
+        prompt = get_keywords(story["content"])
+        print(prompt)
+        image_path = await get_image(prompt, http)
+        print(image_path)
         create_design(
             f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
             story["description"],

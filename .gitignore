@@ -155,6 +155,7 @@ cython_debug/
 env.sh
 designs/
 images/
+dataset/
 
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
