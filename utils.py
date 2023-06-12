@@ -1,8 +1,16 @@
 import csv
 import pickle
-
+from PIL import Image
 import aiohttp
 from fuzzywuzzy import fuzz
+
+
+def resize_image(file_path, basewidth=1080):
+    img = Image.open(file_path)
+    wpercent = basewidth / float(img.size[0])
+    hsize = int((float(img.size[1]) * float(wpercent)))
+    img = img.resize((basewidth, hsize), Image.LANCZOS)
+    img.save(file_path)
 
 
 def save_obj_as_pickle(obj, file_path):
@@ -25,7 +33,6 @@ def find_closest_match(string, string_list):
         if score > best_score:
             best_score = score
             best_match = candidate
-
     return best_match
 
 
@@ -48,3 +55,21 @@ def write_dict_to_csv(data, csv_file_path):
         writer = csv.DictWriter(csv_file, fieldnames=data[0].keys())
         writer.writeheader()
         writer.writerows(data)
+
+
+def insert_carriage_returns(text, n):
+    lines = []
+    words = text.split()
+    current_line = words[0]
+
+    for word in words[1:]:
+        if len(current_line) + 1 + len(word) <= n:
+            current_line += " " + word
+        else:
+            lines.append(current_line)
+            current_line = word
+
+    if current_line:
+        lines.append(current_line)
+
+    return "\r".join(lines)
