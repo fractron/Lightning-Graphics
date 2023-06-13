@@ -3,11 +3,18 @@ import os
 import platform
 
 import aiofiles
+import openai
 from keybert import KeyBERT
-from PIL import Image
+
 
 from photoshop import Session
-from utils import create_session, find_closest_match, load_obj_from_pickle
+from utils import (
+    create_session,
+    find_closest_match,
+    insert_carriage_returns,
+    load_obj_from_pickle,
+    resize_image,
+)
 
 kw_model = KeyBERT()
 
@@ -24,8 +31,8 @@ def get_keywords(text, n=3):
 
 # NEWS or any desired Content API Integration
 async def get_news(http):
-    news_api_url = os.environ.get("NEWS_API_URL")
-    news_api_key = os.environ.get("NEWS_API_KEY")
+    news_api_url = os.getenv("NEWS_API_URL")
+    news_api_key = os.getenv("NEWS_API_KEY")
     r = await http.get(
         news_api_url, params={"apikey": news_api_key, "language": "en"}
     )
@@ -36,7 +43,7 @@ async def get_image(prompt, http):
     if image_url := get_image_from_midjourney(prompt):
         if image := await download_image(image_url, prompt, http):
             return image
-    keys = os.environ.get("STABLE_DIFFUSION_KEYS")
+    keys = os.getenv("STABLE_DIFFUSION_KEYS")
     keys = keys.split(":")
 
     for key in keys:
@@ -58,7 +65,7 @@ def get_image_from_midjourney(prompt):
 
 
 async def get_image_from_stable_diffusion(key, prompt, http):
-    url = os.environ.get("STABLE_DIFFUSION_URL")
+    url = os.getenv("STABLE_DIFFUSION_URL")
     body = {"key": key, "prompt": prompt, "width": 1024, "height": 1024}
     r = await http.post(url, data=body)
     resp = await r.json()
@@ -92,12 +99,19 @@ async def download_image(url, file_name, http):
         return
 
 
-def resize_image(file_path, basewidth=1080):
-    img = Image.open(file_path)
-    wpercent = basewidth / float(img.size[0])
-    hsize = int((float(img.size[1]) * float(wpercent)))
-    img = img.resize((basewidth, hsize), Image.LANCZOS)
-    img.save(file_path)
+async def get_text_summary(text):
+    openai.api_key = os.getenv("OPENAI_API_KEY")
+
+    response = await openai.Completion.acreate(
+        model="text-davinci-003",
+        prompt=f"{text}\n\nTl;dr in about 200 words",
+        temperature=1,
+        max_tokens=200,
+        top_p=1.0,
+        frequency_penalty=0.0,
+        presence_penalty=1,
+    )
+    return response["choices"][0]["text"].lstrip(": ")
 
 
 def create_design(template_path, text, image_path):
@@ -106,6 +120,10 @@ def create_design(template_path, text, image_path):
 
         texts = doc.layerSets.getByName("Texts")
         content_layer = texts.artLayers.getByName("lightninggraphics.io")
+
+        content_layer.textItem.size = 16
+        num_chars = int(2160 / content_layer.textItem.Size)
+        text = insert_carriage_returns(text, num_chars)
         content_layer.textItem.contents = text
 
         background = doc.layerSets.getByName("Background")
@@ -136,9 +154,11 @@ async def main():
         print(prompt)
         image_path = await get_image(prompt, http)
         print(image_path)
+        summary = await get_text_summary(story["content"])
+        print(summary)
         create_design(
             f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
-            story["description"],
+            summary,
             image_path,
         )
 
