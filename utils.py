@@ -3,9 +3,9 @@ import pickle
 from PIL import Image
 import aiohttp
 from fuzzywuzzy import fuzz
-from collections import Counter
 
 
+# Uses simple keyword checks
 def find_closest_match(keywords, strings):
     scores = []
 
@@ -19,6 +19,19 @@ def find_closest_match(keywords, strings):
 
     max_score_index = scores.index(max(scores))
     return strings[max_score_index]
+
+
+# Uses text similarity
+# def find_closest_match(string, string_list):
+#     best_match = None
+#     best_score = 0
+
+#     for candidate in string_list:
+#         score = fuzz.ratio(string, candidate)
+#         if score > best_score:
+#             best_score = score
+#             best_match = candidate
+#     return best_match
 
 
 def resize_image(file_path, basewidth=1080):
@@ -38,18 +51,6 @@ def load_obj_from_pickle(file_path):
     with open(file_path, "rb") as pickle_file:
         obj = pickle.load(pickle_file)
     return obj
-
-
-# def find_closest_match(string, string_list):
-#     best_match = None
-#     best_score = 0
-
-#     for candidate in string_list:
-#         score = fuzz.ratio(string, candidate)
-#         if score > best_score:
-#             best_score = score
-#             best_match = candidate
-#     return best_match
 
 
 async def create_session(headers={}, timeout=50, **kwargs):
