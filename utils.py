@@ -5,6 +5,35 @@ import aiohttp
 from fuzzywuzzy import fuzz
 
 
+# Uses simple keyword checks
+def find_closest_match(keywords, strings):
+    scores = []
+
+    for string in strings:
+        score = sum(
+            string.lower().count(keyword.lower()) for keyword in keywords
+        )
+        scores.append(score)
+    if max(scores) == 0:
+        return
+
+    max_score_index = scores.index(max(scores))
+    return strings[max_score_index]
+
+
+# Uses text similarity
+# def find_closest_match(string, string_list):
+#     best_match = None
+#     best_score = 0
+
+#     for candidate in string_list:
+#         score = fuzz.ratio(string, candidate)
+#         if score > best_score:
+#             best_score = score
+#             best_match = candidate
+#     return best_match
+
+
 def resize_image(file_path, basewidth=1080):
     img = Image.open(file_path)
     wpercent = basewidth / float(img.size[0])
@@ -22,18 +51,6 @@ def load_obj_from_pickle(file_path):
     with open(file_path, "rb") as pickle_file:
         obj = pickle.load(pickle_file)
     return obj
-
-
-def find_closest_match(string, string_list):
-    best_match = None
-    best_score = 0
-
-    for candidate in string_list:
-        score = fuzz.ratio(string, candidate)
-        if score > best_score:
-            best_score = score
-            best_match = candidate
-    return best_match
 
 
 async def create_session(headers={}, timeout=50, **kwargs):

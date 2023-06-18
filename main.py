@@ -25,7 +25,7 @@ TEMPLATES_FOLDER = "templates"
 
 def get_keywords(text, n=3):
     keywords = kw_model.extract_keywords(text, top_n=n)
-    kwords = ", ".join([k[0] for k in keywords])
+    kwords = [k[0] for k in keywords]
     return kwords
 
 
@@ -39,13 +39,13 @@ async def get_news(http):
     return await r.json()
 
 
-async def get_image(prompt, http):
-    if image_url := get_image_from_midjourney(prompt):
+async def get_image(keywords, http):
+    prompt = ", ".join(keywords)
+    if image_url := get_image_from_midjourney(keywords):
         if image := await download_image(image_url, prompt, http):
             return image
     keys = os.getenv("STABLE_DIFFUSION_KEYS")
     keys = keys.split(":")
-
     for key in keys:
         resp = await get_image_from_stable_diffusion(key, prompt, http)
         if resp:
@@ -56,12 +56,12 @@ async def get_image(prompt, http):
     raise Exception("All the keys expired!")
 
 
-def get_image_from_midjourney(prompt):
+def get_image_from_midjourney(keywords):
     data_path = "lookup/midjourney.pkl"
     data = load_obj_from_pickle(data_path)
 
-    match = find_closest_match(prompt, data.keys())
-    return data[match]
+    if match := find_closest_match(keywords, list(data.keys())):
+        return data[match]
 
 
 async def get_image_from_stable_diffusion(key, prompt, http):
@@ -150,9 +150,9 @@ async def main():
     async with await create_session() as http:
         news = await get_news(http)
         story = news["results"][0]
-        prompt = get_keywords(story["content"])
-        print(prompt)
-        image_path = await get_image(prompt, http)
+        keywords = get_keywords(story["content"])
+        print(keywords)
+        image_path = await get_image(keywords, http)
         print(image_path)
         summary = await get_text_summary(story["content"])
         print(summary)
