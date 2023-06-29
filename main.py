@@ -149,18 +149,18 @@ def create_design(template_path, text, image_path):
 async def main():
     async with await create_session() as http:
         news = await get_news(http)
-        story = news["results"][0]
-        keywords = get_keywords(story["content"])
-        print(keywords)
-        image_path = await get_image(keywords, http)
-        print(image_path)
-        summary = await get_text_summary(story["content"])
-        print(summary)
-        create_design(
-            f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
-            summary,
-            image_path,
-        )
+        for story in news["results"]:
+            keywords = get_keywords(story["content"])
+            print(keywords)
+            image_path = await get_image(keywords, http)
+            print(image_path)
+            summary = await get_text_summary(story["content"])
+            print(summary)
+            create_design(
+                f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
+                summary,
+                image_path,
+            )
 
 
 if __name__ == "__main__":
