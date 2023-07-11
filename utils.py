@@ -2,7 +2,6 @@ import csv
 import pickle
 from PIL import Image
 import aiohttp
-from fuzzywuzzy import fuzz
 
 
 # Uses simple keyword checks
@@ -39,7 +38,10 @@ def resize_image(file_path, basewidth=1080):
     wpercent = basewidth / float(img.size[0])
     hsize = int((float(img.size[1]) * float(wpercent)))
     img = img.resize((basewidth, hsize), Image.LANCZOS)
+    if not img.size == (1080, 1080):
+        return
     img.save(file_path)
+    return file_path
 
 
 def save_obj_as_pickle(obj, file_path):
@@ -89,4 +91,19 @@ def insert_carriage_returns(text, n):
     if current_line:
         lines.append(current_line)
 
-    return "\r".join(lines)
+    final = "\r".join(lines)
+    return f"\r{final}"
+
+
+def remove_text_after_last_period(text):
+    last_period_index = text.rfind(".")
+    if last_period_index != -1:
+        return text[: last_period_index + 1]
+    else:
+        return text
+
+
+def get_safe_filename(text):
+    return "".join(
+        [c for c in text[:10] if c.isalpha() or c.isdigit() or c == " "]
+    ).rstrip()

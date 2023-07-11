@@ -14,6 +14,8 @@ from utils import (
     insert_carriage_returns,
     load_obj_from_pickle,
     resize_image,
+    get_safe_filename,
+    remove_text_after_last_period,
 )
 
 kw_model = KeyBERT()
@@ -42,7 +44,9 @@ async def get_news(http):
 async def get_image(keywords, http):
     prompt = ", ".join(keywords)
     if image_url := get_image_from_midjourney(keywords):
-        if image := await download_image(image_url, prompt, http):
+        if image := await download_image(
+            image_url, get_safe_filename(prompt), http
+        ):
             return image
     keys = os.getenv("STABLE_DIFFUSION_KEYS")
     keys = keys.split(":")
@@ -50,7 +54,9 @@ async def get_image(keywords, http):
         resp = await get_image_from_stable_diffusion(key, prompt, http)
         if resp:
             image_url = resp["output"][0]
-            if image := await download_image(image_url, prompt, http):
+            if image := await download_image(
+                image_url, get_safe_filename(prompt), http
+            ):
                 return image
 
     raise Exception("All the keys expired!")
@@ -72,10 +78,10 @@ async def get_image_from_stable_diffusion(key, prompt, http):
 
     while True:
         print(resp)
-        if resp["status"] == "error":
+        if resp["status"] in {"error", "failed"}:
             return
         if resp["status"] == "processing":
-            print(f"Processing.. Retrying after {resp['eta']} seconds")
+            print(f"Processing image.. Retrying after {resp['eta']} seconds")
             await asyncio.sleep(resp["eta"])
             r = await http.post(resp["fetch_result"])
             resp = await r.json()
@@ -92,8 +98,8 @@ async def download_image(url, file_name, http):
         f = await aiofiles.open(file_path, mode="wb+")
         await f.write(await r.read())
         await f.close()
-        resize_image(file_path)
-        return file_path
+        if file_path := resize_image(file_path):
+            return file_path
     except Exception as e:
         print("Download image failed", e)
         return
@@ -104,14 +110,16 @@ async def get_text_summary(text):
 
     response = await openai.Completion.acreate(
         model="text-davinci-003",
-        prompt=f"{text}\n\nTl;dr in about 200 words",
+        prompt=f"{text}\n\nTl;dr in about 160 words",
         temperature=1,
         max_tokens=200,
         top_p=1.0,
         frequency_penalty=0.0,
         presence_penalty=1,
     )
-    return response["choices"][0]["text"].lstrip(": ")
+    return remove_text_after_last_period(
+        response["choices"][0]["text"].lstrip(": ")
+    )
 
 
 def create_design(template_path, text, image_path):
@@ -140,7 +148,9 @@ def create_design(template_path, text, image_path):
         ps.app.executeAction(event_id, desc)
 
         options = ps.PhotoshopSaveOptions()
-        psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{text[:10]}.psd")
+        psd_file = os.path.abspath(
+            f"{DESIGNS_FOLDER}/{get_safe_filename(text)}.psd"
+        )
         doc.saveAs(psd_file, options, True)
         doc.close(2)
         ps.app.Quit()
@@ -150,17 +160,21 @@ async def main():
     async with await create_session() as http:
         news = await get_news(http)
         for story in news["results"]:
-            keywords = get_keywords(story["content"])
-            print(keywords)
-            image_path = await get_image(keywords, http)
-            print(image_path)
-            summary = await get_text_summary(story["content"])
-            print(summary)
-            create_design(
-                f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
-                summary,
-                image_path,
-            )
+            try:
+                keywords = get_keywords(story["content"])
+                print(keywords)
+                image_path = await get_image(keywords, http)
+                print(image_path)
+                summary = await get_text_summary(story["content"])
+                print(summary)
+                create_design(
+                    f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
+                    summary,
+                    image_path,
+                )
+            except Exception as e:
+                print(e)
+                continue
 
 
 if __name__ == "__main__":
