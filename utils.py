@@ -1,7 +1,8 @@
 import csv
 import pickle
-from PIL import Image
+
 import aiohttp
+from PIL import Image, ImageFont
 
 
 # Uses simple keyword checks
@@ -103,7 +104,25 @@ def remove_text_after_last_period(text):
         return text
 
 
+def get_character_width(ps, font_name, font_size, character):
+    doc = ps.app.documents.add()
+    text_layer = doc.ArtLayers.Add()
+    text_layer.Kind = 2  # Text layer
+    text_layer.TextItem.Font = font_name
+    text_layer.TextItem.Size = font_size
+    text_layer.TextItem.Contents = character
+    width = text_layer.TextItem.Width
+    doc.Close(2)  # Close without saving changes
+    return width
+
+
 def get_safe_filename(text):
     return "".join(
         [c for c in text[:10] if c.isalpha() or c.isdigit() or c == " "]
     ).rstrip()
+
+
+def get_average_character_width(font_file, font_size):
+    font = ImageFont.truetype(font_file, font_size)
+    width = (font.getlength("i") + font.getlength("W")) / 2
+    return width
