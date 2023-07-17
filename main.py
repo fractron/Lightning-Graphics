@@ -6,16 +6,16 @@ import aiofiles
 import openai
 from keybert import KeyBERT
 
-
 from photoshop import Session
 from utils import (
     create_session,
     find_closest_match,
+    get_average_character_width,
+    get_safe_filename,
     insert_carriage_returns,
     load_obj_from_pickle,
-    resize_image,
-    get_safe_filename,
     remove_text_after_last_period,
+    resize_image,
 )
 
 kw_model = KeyBERT()
@@ -129,8 +129,12 @@ def create_design(template_path, text, image_path):
         texts = doc.layerSets.getByName("Texts")
         content_layer = texts.artLayers.getByName("lightninggraphics.io")
 
-        content_layer.textItem.size = 16
-        num_chars = int(2160 / content_layer.textItem.Size)
+        font_size = 16
+        content_layer.textItem.size = font_size
+        font_file = "fonts/poppins-regular.ttf"
+        avg_char_width = get_average_character_width(font_file, font_size)
+
+        num_chars = int(1080 / avg_char_width)
         text = insert_carriage_returns(text, num_chars)
         content_layer.textItem.contents = text
 
