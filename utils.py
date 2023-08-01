@@ -2,7 +2,17 @@ import csv
 import pickle
 
 import aiohttp
+import openai
 from PIL import Image, ImageFont
+
+
+def get_image_from_openai(prompt):
+    response = openai.Image.create(
+        prompt=prompt,
+        n=1,
+        size="1024x1024",
+    )
+    return response["data"][0]["url"]
 
 
 # Uses simple keyword checks
