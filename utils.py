@@ -1,7 +1,9 @@
 import csv
 import pickle
 
+import os
 import aiohttp
+import aiofiles
 import openai
 from PIL import Image, ImageFont
 

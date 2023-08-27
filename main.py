@@ -16,7 +16,6 @@ from utils import (
     load_obj_from_pickle,
     remove_text_after_last_period,
     resize_image,
-    get_image_from_openai,
 )
 from langchain.chat_models import ChatOpenAI
 from langchain.agents import load_tools, initialize_agent
@@ -58,9 +57,9 @@ async def get_news(http):
 
 async def get_image(keywords, http):
     prompt = ", ".join(keywords)
+    if image := await get_image_from_segmind(prompt, http):
+        return image
     image_url = get_image_from_midjourney(keywords)
-    if not image_url:
-        image_url = get_image_from_openai(prompt)
     if image := await download_image(
         image_url, get_safe_filename(prompt), http
     ):
@@ -103,14 +102,44 @@ async def download_image(url, file_name, http):
         print(f"Downloading image...{url}")
         r = await http.get(url)
         file_path = f"{IMAGES_FOLDER}/{file_name}.png"
-        f = await aiofiles.open(file_path, mode="wb+")
-        await f.write(await r.read())
-        await f.close()
-        if file_path := resize_image(file_path):
-            return file_path
+        return await _download_image(r, file_path)
     except Exception as e:
         print("Download image failed", e)
         return
+
+
+async def _download_image(r, file_path):
+    f = await aiofiles.open(file_path, mode="wb+")
+    await f.write(await r.read())
+    await f.close()
+    if file_path := resize_image(file_path):
+        return file_path
+
+
+async def get_image_from_segmind(prompt, http):
+    data = {
+        "prompt": prompt,
+        "style": "base",
+        "samples": 1,
+        "scheduler": "dpmpp_sde_ancestral",
+        "num_inference_steps": 25,
+        "guidance_scale": 8,
+        "strength": 1,
+        "seed": 468685,
+        "img_width": 1024,
+        "img_height": 1024,
+        "refiner": "yes",
+        "base64": False,
+    }
+    url = f"{os.getenv('SEGMIND_API_URL')}/v1/sdxl1.0-txt2img"
+    r = await http.post(
+        url,
+        json=data,
+        headers={"x-api-key": os.getenv("SEGMIND_API_KEY")},
+    )
+    file_path = f"{IMAGES_FOLDER}/{get_safe_filename(prompt)}.png"
+    if r.status == 200:
+        return await _download_image(r, file_path)
 
 
 async def get_text_summary(text):
@@ -173,7 +202,8 @@ async def main():
         news = await get_news(http)
         for story in news:
             try:
-                keywords = get_keywords(story, n=1)
+                print(story)
+                keywords = get_keywords(story, n=3)
                 print(keywords)
                 image_path = await get_image(keywords, http)
                 print(image_path)
