@@ -17,10 +17,6 @@ from utils import (
     remove_text_after_last_period,
     resize_image,
 )
-from langchain.chat_models import ChatOpenAI
-from langchain.agents import load_tools, initialize_agent
-from langchain.agents import AgentType
-from langchain.tools import AIPluginTool
 
 kw_model = KeyBERT()
 
@@ -37,22 +33,15 @@ def get_keywords(text, n=3):
 
 # NEWS or any desired Content API Integration
 async def get_news(http):
-    tool = AIPluginTool.from_plugin_url(
-        "https://crypto-news.replit.app/.well-known/ai-plugin.json"
-    )
+    headers = {
+        "X-RapidAPI-Key": os.getenv("RAPIDAPI_KEY"),
+        "X-RapidAPI-Host": "crypto-news16.p.rapidapi.com",
+    }
 
-    llm = ChatOpenAI(temperature=0)
-    tools = load_tools(["requests_all"])
-    tools += [tool]
+    r = await http.get(os.getenv("CRYPTO_API_URL"), headers=headers)
 
-    agent_chain = initialize_agent(
-        tools, llm, agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION, verbose=True
-    )
-    result = agent_chain.run(
-        "Give me latest optimistic crypto news in about 200 words."
-    )
-
-    return [r[3:] for r in result.split("\n") if r and r[0].isdigit()]
+    data = await r.json()
+    return [". ".join([news["title"], news["description"]]) for news in data]
 
 
 async def get_image(keywords, http):
