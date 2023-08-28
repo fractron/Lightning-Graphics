@@ -17,6 +17,10 @@ from utils import (
     remove_text_after_last_period,
     resize_image,
 )
+from langchain.chat_models import ChatOpenAI
+from langchain.agents import load_tools, initialize_agent
+from langchain.agents import AgentType
+from langchain.tools import AIPluginTool
 
 kw_model = KeyBERT()
 
@@ -33,33 +37,35 @@ def get_keywords(text, n=3):
 
 # NEWS or any desired Content API Integration
 async def get_news(http):
-    news_api_url = os.getenv("NEWS_API_URL")
-    news_api_key = os.getenv("NEWS_API_KEY")
-    r = await http.get(
-        news_api_url, params={"apikey": news_api_key, "language": "en"}
+    tool = AIPluginTool.from_plugin_url(
+        "https://crypto-news.replit.app/.well-known/ai-plugin.json"
     )
-    return await r.json()
+
+    llm = ChatOpenAI(temperature=0)
+    tools = load_tools(["requests_all"])
+    tools += [tool]
+
+    agent_chain = initialize_agent(
+        tools, llm, agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION, verbose=True
+    )
+    result = agent_chain.run(
+        "Give me latest optimistic crypto news in about 200 words."
+    )
+
+    return [r[3:] for r in result.split("\n") if r and r[0].isdigit()]
 
 
 async def get_image(keywords, http):
     prompt = ", ".join(keywords)
-    if image_url := get_image_from_midjourney(keywords):
-        if image := await download_image(
-            image_url, get_safe_filename(prompt), http
-        ):
-            return image
-    keys = os.getenv("STABLE_DIFFUSION_KEYS")
-    keys = keys.split(":")
-    for key in keys:
-        resp = await get_image_from_stable_diffusion(key, prompt, http)
-        if resp:
-            image_url = resp["output"][0]
-            if image := await download_image(
-                image_url, get_safe_filename(prompt), http
-            ):
-                return image
+    if image := await get_image_from_segmind(prompt, http):
+        return image
+    image_url = get_image_from_midjourney(keywords)
+    if image := await download_image(
+        image_url, get_safe_filename(prompt), http
+    ):
+        return image
 
-    raise Exception("All the keys expired!")
+    raise Exception("Image generation failed")
 
 
 def get_image_from_midjourney(keywords):
@@ -93,16 +99,47 @@ async def get_image_from_stable_diffusion(key, prompt, http):
 
 async def download_image(url, file_name, http):
     try:
+        print(f"Downloading image...{url}")
         r = await http.get(url)
         file_path = f"{IMAGES_FOLDER}/{file_name}.png"
-        f = await aiofiles.open(file_path, mode="wb+")
-        await f.write(await r.read())
-        await f.close()
-        if file_path := resize_image(file_path):
-            return file_path
+        return await _download_image(r, file_path)
     except Exception as e:
         print("Download image failed", e)
         return
+
+
+async def _download_image(r, file_path):
+    f = await aiofiles.open(file_path, mode="wb+")
+    await f.write(await r.read())
+    await f.close()
+    if file_path := resize_image(file_path):
+        return file_path
+
+
+async def get_image_from_segmind(prompt, http):
+    data = {
+        "prompt": prompt,
+        "style": "base",
+        "samples": 1,
+        "scheduler": "dpmpp_sde_ancestral",
+        "num_inference_steps": 25,
+        "guidance_scale": 8,
+        "strength": 1,
+        "seed": 468685,
+        "img_width": 1024,
+        "img_height": 1024,
+        "refiner": "yes",
+        "base64": False,
+    }
+    url = f"{os.getenv('SEGMIND_API_URL')}/v1/sdxl1.0-txt2img"
+    r = await http.post(
+        url,
+        json=data,
+        headers={"x-api-key": os.getenv("SEGMIND_API_KEY")},
+    )
+    file_path = f"{IMAGES_FOLDER}/{get_safe_filename(prompt)}.png"
+    if r.status == 200:
+        return await _download_image(r, file_path)
 
 
 async def get_text_summary(text):
@@ -163,21 +200,20 @@ def create_design(template_path, text, image_path):
 async def main():
     async with await create_session() as http:
         news = await get_news(http)
-        for story in news["results"]:
+        for story in news:
             try:
-                keywords = get_keywords(story["content"])
+                print(story)
+                keywords = get_keywords(story, n=3)
                 print(keywords)
                 image_path = await get_image(keywords, http)
                 print(image_path)
-                summary = await get_text_summary(story["content"])
-                print(summary)
                 create_design(
                     f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
-                    summary,
+                    story,
                     image_path,
                 )
             except Exception as e:
-                print(e)
+                raise e
                 continue
 
 
