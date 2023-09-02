@@ -104,6 +104,12 @@ def insert_carriage_returns(text, n):
     if current_line:
         lines.append(current_line)
 
+    # Align centre
+    for i, line in enumerate(lines):
+        space = n - len(line)
+        padding = space // 2
+        lines[i] = " " * int(padding * 1.5) + line
+
     final = "\r".join(lines)
     return f"\r{final}"
 
@@ -134,7 +140,22 @@ def get_safe_filename(text):
     ).rstrip()
 
 
-def get_average_character_width(font_file, font_size):
+def get_max_character_width(font_file, font_size):
     font = ImageFont.truetype(font_file, font_size)
-    width = (font.getlength("i") + font.getlength("W")) / 2
+    width = font.getlength("W") / 2
     return width
+
+
+async def translate_to_spanish(text):
+    openai.api_key = os.getenv("OPENAI_API_KEY")
+
+    response = await openai.Completion.acreate(
+        model="text-davinci-003",
+        prompt=f"{text}\n\nTranslate to spanish",
+        temperature=1,
+        max_tokens=200,
+        top_p=1.0,
+        frequency_penalty=0.0,
+        presence_penalty=1,
+    )
+    return response["choices"][0]["text"].lstrip(": ")

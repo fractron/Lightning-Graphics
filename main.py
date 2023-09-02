@@ -10,12 +10,13 @@ from photoshop import Session
 from utils import (
     create_session,
     find_closest_match,
-    get_average_character_width,
+    get_max_character_width,
     get_safe_filename,
     insert_carriage_returns,
     load_obj_from_pickle,
     remove_text_after_last_period,
     resize_image,
+    translate_to_spanish,
 )
 
 kw_model = KeyBERT()
@@ -41,18 +42,18 @@ async def get_news(http):
     r = await http.get(os.getenv("CRYPTO_API_URL"), headers=headers)
 
     data = await r.json()
-    return [". ".join([news["title"], news["description"]]) for news in data]
+    return [news["title"] for news in data]
 
 
 async def get_image(keywords, http):
     prompt = ", ".join(keywords)
     if image := await get_image_from_segmind(prompt, http):
         return image
-    image_url = get_image_from_midjourney(keywords)
-    if image := await download_image(
-        image_url, get_safe_filename(prompt), http
-    ):
-        return image
+    # image_url = get_image_from_midjourney(keywords)
+    # if image := await download_image(
+    #     image_url, get_safe_filename(prompt), http
+    # ):
+    #     return image
 
     raise Exception("Image generation failed")
 
@@ -153,16 +154,17 @@ def create_design(template_path, text, image_path):
         doc = ps.active_document
 
         texts = doc.layerSets.getByName("Texts")
-        content_layer = texts.artLayers.getByName("lightninggraphics.io")
+        content_layer = texts.artLayers.getByName("Chikocorp.com")
 
-        font_size = 16
+        font_size = 30
         content_layer.textItem.size = font_size
-        font_file = "fonts/poppins-regular.ttf"
-        avg_char_width = get_average_character_width(font_file, font_size)
+        font_file = "fonts/OpenSans-Bold.ttf"
+        avg_char_width = get_max_character_width(font_file, font_size)
 
-        num_chars = int(1080 / avg_char_width)
-        text = insert_carriage_returns(text, num_chars)
+        num_chars = int(1080 / (avg_char_width * 2))
+        text = insert_carriage_returns(text, num_chars).upper()
         content_layer.textItem.contents = text
+        content_layer.textItem.font = "OpenSans-Bold"
 
         background = doc.layerSets.getByName("Background")
         bg_image = background.artLayers.getByName("Bg Place")
@@ -193,12 +195,11 @@ async def main():
             try:
                 print(story)
                 keywords = get_keywords(story, n=3)
-                print(keywords)
                 image_path = await get_image(keywords, http)
                 print(image_path)
                 create_design(
-                    f"{TEMPLATES_FOLDER}/Design_Template_Fractron.psd",
-                    story,
+                    f"{TEMPLATES_FOLDER}/Chiko_Crypto_Design_Template.psd",
+                    await translate_to_spanish(story),
                     image_path,
                 )
             except Exception as e:
