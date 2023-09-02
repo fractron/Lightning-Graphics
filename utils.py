@@ -148,14 +148,25 @@ def get_max_character_width(font_file, font_size):
 
 async def translate_to_spanish(text):
     openai.api_key = os.getenv("OPENAI_API_KEY")
-
     response = await openai.Completion.acreate(
         model="text-davinci-003",
-        prompt=f"{text}\n\nTranslate to spanish",
+        prompt=(
+            f"{text}\n\nTranslate to spanish and list keywords in the"
+            " translation."
+        ),
         temperature=1,
         max_tokens=200,
         top_p=1.0,
         frequency_penalty=0.0,
         presence_penalty=1,
     )
-    return response["choices"][0]["text"].lstrip(": ")
+
+    text = response["choices"][0]["text"].lstrip("\n")
+    parts = [t for t in text.split("\n") if t.strip()]
+    if len(parts) != 2:
+        raise Exception("Unexpected response from OpenAI")
+    translation, keywords = parts
+    print(translation)
+    print(keywords)
+    translation = translation.lstrip("Traducción: ")
+    return translation

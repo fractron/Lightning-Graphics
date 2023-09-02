@@ -203,7 +203,7 @@ async def main():
                     image_path,
                 )
             except Exception as e:
-                raise e
+                print(e)
                 continue
 
 
