@@ -161,9 +161,11 @@ def create_design(template_path, text, image_path):
         font_file = "fonts/OpenSans-Bold.ttf"
         avg_char_width = get_max_character_width(font_file, font_size)
 
-        num_chars = int(1080 / (avg_char_width * 2))
-        text = insert_carriage_returns(text, num_chars).upper()
-        content_layer.textItem.contents = text
+        num_chars = int(
+            1080 / (avg_char_width * 1.4)
+        )  # 1.4 to account for spacing
+        formatted_text = insert_carriage_returns(text, num_chars).upper()
+        content_layer.textItem.contents = formatted_text
         content_layer.textItem.font = "OpenSans-Bold"
 
         background = doc.layerSets.getByName("Background")
@@ -179,13 +181,21 @@ def create_design(template_path, text, image_path):
         )  # `Plc` needs one space in here.
         ps.app.executeAction(event_id, desc)
 
-        options = ps.PhotoshopSaveOptions()
-        psd_file = os.path.abspath(
-            f"{DESIGNS_FOLDER}/{get_safe_filename(text)}.psd"
-        )
-        doc.saveAs(psd_file, options, True)
+        save_to_jpeg(doc, ps, get_safe_filename(text))
         doc.close(2)
         ps.app.Quit()
+
+
+def save_to_psd(doc, ps, filename):
+    options = ps.PhotoshopSaveOptions()
+    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.psd")
+    doc.saveAs(psd_file, options, True)
+
+
+def save_to_jpeg(doc, ps, filename):
+    options = ps.JPEGSaveOptions()
+    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.jpeg")
+    doc.saveAs(psd_file, options, True)
 
 
 async def main():

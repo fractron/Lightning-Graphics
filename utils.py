@@ -108,7 +108,7 @@ def insert_carriage_returns(text, n):
     for i, line in enumerate(lines):
         space = n - len(line)
         padding = space // 2
-        lines[i] = " " * int(padding * 1.5) + line
+        lines[i] = " " * int(padding) * 2 + line
 
     final = "\r".join(lines)
     return f"\r{final}"
