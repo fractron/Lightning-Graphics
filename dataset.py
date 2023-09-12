@@ -2,7 +2,7 @@ import json
 import os
 import re
 
-from utils import save_obj_as_pickle
+from utils.utils import save_obj_as_pickle
 
 
 def create_dataset():

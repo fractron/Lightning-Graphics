@@ -1,20 +1,37 @@
-import csv
-import pickle
-
 import os
-import aiohttp
-import aiofiles
 import openai
-from PIL import Image, ImageFont
+from PIL import ImageFont
+from keybert import KeyBERT
+import functools
 
 
-def get_image_from_openai(prompt):
-    response = openai.Image.create(
-        prompt=prompt,
-        n=1,
-        size="1024x1024",
+def get_keywords(text, n=3):
+    kw_model = get_kw_model()
+    keywords = kw_model.extract_keywords(text, top_n=n)
+    kwords = [k[0] for k in keywords]
+    return kwords
+
+
+@functools.lru_cache()
+def get_kw_model():
+    return KeyBERT()
+
+
+async def get_text_summary(text):
+    openai.api_key = os.getenv("OPENAI_API_KEY")
+
+    response = await openai.Completion.acreate(
+        model="text-davinci-003",
+        prompt=f"{text}\n\nTl;dr in about 160 words",
+        temperature=1,
+        max_tokens=200,
+        top_p=1.0,
+        frequency_penalty=0.0,
+        presence_penalty=1,
     )
-    return response["data"][0]["url"]
+    return remove_text_after_last_period(
+        response["choices"][0]["text"].lstrip(": ")
+    )
 
 
 # Uses simple keyword checks
@@ -31,62 +48,6 @@ def find_closest_match(keywords, strings):
 
     max_score_index = scores.index(max(scores))
     return strings[max_score_index]
-
-
-# Uses text similarity
-# def find_closest_match(string, string_list):
-#     best_match = None
-#     best_score = 0
-
-#     for candidate in string_list:
-#         score = fuzz.ratio(string, candidate)
-#         if score > best_score:
-#             best_score = score
-#             best_match = candidate
-#     return best_match
-
-
-def resize_image(file_path, basewidth=1080):
-    img = Image.open(file_path)
-    wpercent = basewidth / float(img.size[0])
-    hsize = int((float(img.size[1]) * float(wpercent)))
-    img = img.resize((basewidth, hsize), Image.LANCZOS)
-    if not img.size == (1080, 1080):
-        return
-    img.save(file_path)
-    return file_path
-
-
-def save_obj_as_pickle(obj, file_path):
-    with open(file_path, "wb") as pickle_file:
-        pickle.dump(obj, pickle_file)
-
-
-def load_obj_from_pickle(file_path):
-    with open(file_path, "rb") as pickle_file:
-        obj = pickle.load(pickle_file)
-    return obj
-
-
-async def create_session(headers={}, timeout=50, **kwargs):
-    session_timeout = aiohttp.ClientTimeout(
-        total=timeout * 1.5,
-        sock_connect=timeout,
-        sock_read=timeout,
-    )
-    return aiohttp.ClientSession(
-        connector=aiohttp.TCPConnector(ssl=False),
-        timeout=session_timeout,
-        headers=headers,
-        **kwargs,
-    )
-
-
-def write_dict_to_csv(data, csv_file_path):
-    with open(csv_file_path, "w+", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=data[0].keys())
-        writer.writeheader()
-        writer.writerows(data)
 
 
 def insert_carriage_returns(text, n):
@@ -134,12 +95,6 @@ def get_character_width(ps, font_name, font_size, character):
     return width
 
 
-def get_safe_filename(text):
-    return "".join(
-        [c for c in text[:10] if c.isalpha() or c.isdigit() or c == " "]
-    ).rstrip()
-
-
 def get_max_character_width(font_file, font_size):
     font = ImageFont.truetype(font_file, font_size)
     width = font.getlength("W") / 2
@@ -170,21 +125,3 @@ async def translate_to_spanish(text):
     print(keywords)
     translation = translation.lstrip("Traducción: ")
     return translation
-
-
-def save_to_psd(doc, ps, file_path):
-    options = ps.PhotoshopSaveOptions()
-    psd_file = os.path.abspath(file_path)
-    doc.saveAs(psd_file, options, True)
-
-
-def save_to_jpeg(doc, ps, file_path):
-    options = ps.JPEGSaveOptions()
-    psd_file = os.path.abspath(file_path)
-    doc.saveAs(psd_file, options, True)
-
-
-def save_to_png(doc, ps, file_path):
-    options = ps.PNGSaveOptions()
-    psd_file = os.path.abspath(file_path)
-    doc.saveAs(psd_file, options, True)
