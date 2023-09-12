@@ -170,3 +170,21 @@ async def translate_to_spanish(text):
     print(keywords)
     translation = translation.lstrip("Traducción: ")
     return translation
+
+
+def save_to_psd(doc, ps, file_path):
+    options = ps.PhotoshopSaveOptions()
+    psd_file = os.path.abspath(file_path)
+    doc.saveAs(psd_file, options, True)
+
+
+def save_to_jpeg(doc, ps, file_path):
+    options = ps.JPEGSaveOptions()
+    psd_file = os.path.abspath(file_path)
+    doc.saveAs(psd_file, options, True)
+
+
+def save_to_png(doc, ps, file_path):
+    options = ps.PNGSaveOptions()
+    psd_file = os.path.abspath(file_path)
+    doc.saveAs(psd_file, options, True)

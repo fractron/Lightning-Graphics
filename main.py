@@ -16,6 +16,8 @@ from utils import (
     load_obj_from_pickle,
     remove_text_after_last_period,
     resize_image,
+    save_to_png,
+    save_to_psd,
     translate_to_spanish,
 )
 
@@ -159,11 +161,11 @@ def create_design(template_path, text, image_path):
         font_size = 30
         content_layer.textItem.size = font_size
         font_file = "fonts/OpenSans-Bold.ttf"
-        avg_char_width = get_max_character_width(font_file, font_size)
+        max_char_width = get_max_character_width(font_file, font_size)
 
         num_chars = int(
-            1080 / (avg_char_width * 1.4)
-        )  # 1.4 to account for spacing
+            1080 / (max_char_width * 1.6)
+        )  # 1.6 to account for spacing
         formatted_text = insert_carriage_returns(text, num_chars).upper()
         content_layer.textItem.contents = formatted_text
         content_layer.textItem.font = "OpenSans-Bold"
@@ -180,28 +182,12 @@ def create_design(template_path, text, image_path):
             "Plc "
         )  # `Plc` needs one space in here.
         ps.app.executeAction(event_id, desc)
-        save_to_psd(doc, ps, get_safe_filename(text))
-        save_to_png(doc, ps, get_safe_filename(text))
+        file_path = f"{DESIGNS_FOLDER}/{get_safe_filename(text)}.jpeg"
+        save_to_psd(doc, ps, file_path)
+        save_to_png(doc, ps, file_path)
         doc.close(2)
         ps.app.Quit()
 
-
-def save_to_psd(doc, ps, filename):
-    options = ps.PhotoshopSaveOptions()
-    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.psd")
-    doc.saveAs(psd_file, options, True)
-
-# save to jpg
-
-# def save_to_jpeg(doc, ps, filename):
-#     options = ps.JPEGSaveOptions()
-#     psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.jpeg")
-#     doc.saveAs(psd_file, options, True)
-
-def save_to_png(doc, ps, filename):
-    options = ps.PhotoshopSaveOptions()
-    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.png")
-    doc.saveAs(psd_file, options, True)
 
 async def main():
     async with await create_session() as http:
