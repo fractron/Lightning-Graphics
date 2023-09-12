@@ -180,8 +180,8 @@ def create_design(template_path, text, image_path):
             "Plc "
         )  # `Plc` needs one space in here.
         ps.app.executeAction(event_id, desc)
-
-        save_to_jpeg(doc, ps, get_safe_filename(text))
+        save_to_psd(doc, ps, get_safe_filename(text))
+        save_to_png(doc, ps, get_safe_filename(text))
         doc.close(2)
         ps.app.Quit()
 
@@ -191,12 +191,17 @@ def save_to_psd(doc, ps, filename):
     psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.psd")
     doc.saveAs(psd_file, options, True)
 
+# save to jpg
 
-def save_to_jpeg(doc, ps, filename):
-    options = ps.JPEGSaveOptions()
-    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.jpeg")
+# def save_to_jpeg(doc, ps, filename):
+#     options = ps.JPEGSaveOptions()
+#     psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.jpeg")
+#     doc.saveAs(psd_file, options, True)
+
+def save_to_png(doc, ps, filename):
+    options = ps.PhotoshopSaveOptions()
+    psd_file = os.path.abspath(f"{DESIGNS_FOLDER}/{filename}.png")
     doc.saveAs(psd_file, options, True)
-
 
 async def main():
     async with await create_session() as http:
