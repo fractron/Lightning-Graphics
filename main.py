@@ -34,17 +34,17 @@ async def get_news(http):
     return [news["title"] for news in data]
 
 
-async def get_image(keywords, http):
-    prompt = ", ".join(keywords)
-    if image := await get_image_from_segmind(prompt, http):
-        return image
+async def get_image(prompt, http):
+    if image_path := await get_image_from_segmind(prompt, http):
+        return image_path
     # image_url = get_image_from_midjourney(keywords)
     # if image := await download_image(
     #     image_url, get_safe_filename(prompt), http
     # ):
     #     return image
 
-    raise Exception("Image generation failed")
+    print("Image generation failed")
+    return
 
 
 def create_design(template_path, text, image_path):
@@ -91,9 +91,15 @@ async def main():
         for story in news:
             try:
                 print(story)
-                keywords = get_keywords(story, n=3)
-                image_path = await get_image(keywords, http)
-                print(image_path)
+                while True:
+                    prompt = input("Enter the prompt for the story: ")
+                    image_path = await get_image(prompt, http)
+                    if not image_path:
+                        continue
+                    print(f"Image generated at {image_path}")
+                    accept = input("Accept the image? Y or N: ")
+                    if accept.upper() == "Y":
+                        break
                 create_design(
                     f"{TEMPLATES_FOLDER}/Chiko_Crypto_Design_Template.psd",
                     await translate_to_spanish(story),
