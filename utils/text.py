@@ -107,7 +107,8 @@ async def translate_to_spanish(text):
         model="text-davinci-003",
         prompt=(
             f"{text}\n\nTranslate to spanish and list keywords in the"
-            " translation."
+            " translation. Return output in the format: "
+            "Traducción: \nPalabras Clave: "
         ),
         temperature=1,
         max_tokens=200,
